@@ -35,7 +35,9 @@ def process_video_workflow(tracker_name, video_id):
         analysis_result = _analyze_video_step(video, settings)
 
         if not analysis_result.get("success"):
-            _update_video_status(video, "Analysis failed", mark_processed=True)
+            # Keep the agent's own reason: "Analysis failed" alone hides a billing
+            # or model error behind a row that looks merely irrelevant.
+            _update_video_status(video, analysis_result.get("reasoning") or "Analysis failed", mark_processed=True)
             check_and_update_tracker_completion(tracker_name)
             return
 

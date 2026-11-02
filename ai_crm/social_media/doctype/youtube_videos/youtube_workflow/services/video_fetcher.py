@@ -230,7 +230,8 @@ def save_videos_to_tracker(tracker_name, videos_list):
             "published_on": video_data["published_on"],
             "views": video_data.get("views", 0),
             "video_link": video_data["video_link"],
-            # The transcript is fetched only when research starts for a video.
+            # transcript stays empty on purpose: seeding it with the description made later steps
+            # believe the video already had captions. The description has its own column.
             "description": video_data.get("description", ""),
             "is_related": 0,
             "analysis_reasoning": "",

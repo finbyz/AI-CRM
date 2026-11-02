@@ -7,3 +7,4 @@ ai_crm.patches.migrate_resume_ranker_fields
 ai_crm.patches.create_default_creative_templates
 ai_crm.patches.install_playwright
 # Patches added in this section will be executed after doctypes are migrated
+ai_crm.patches.clear_description_transcripts
