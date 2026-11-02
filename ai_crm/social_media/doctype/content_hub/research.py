@@ -3,7 +3,7 @@ import re
 import frappe
 import requests
 from frappe import _
-from frappe.utils import now_datetime
+from frappe.utils import format_date, getdate, now_datetime, nowdate
 
 from ai_crm.social_media.doctype.youtube_settings.youtube_settings import is_own_channel
 
@@ -13,15 +13,19 @@ TRANSCRIPT_LIMIT = 12000
 DESCRIPTION_LIMIT = 5000
 
 # Used when the Research Agent has no human message of its own.
-DEFAULT_BRIEF = """Topic: {title}
-Target audience: {target_audience}
-Source: {source_type}
-Channel: {channel_name}
+DEFAULT_BRIEF = """INPUT (for topic discovery only)
+
+Names to keep out of the output: {channel_name}, {channel_owner_name}
+
+Video title: {video_title}
+
+Published on: {published_date}
 
 Video description:
 {description}
 
 Transcript:
+
 {transcript}"""
 
 PAGE_TITLE_RESEARCH_LIMIT = 6000
@@ -148,7 +152,7 @@ def _research(hub):
     notes = (message.get("content") or "").strip()
     if not notes:
         frappe.throw(_("The Research Agent returned no research"))
-    return notes + _format_sources(message.get("annotations"))
+    return notes + _format_sources(message.get("annotations"), notes)
 
 
 def _ensure_video_transcript(hub):
@@ -252,22 +256,57 @@ def _provider_chat(llm, payload, timeout, full_message=False):
 def _get_brief_values(hub):
     values = {
         "title": hub.title,
+        "video_title": hub.title,
+        "current_date": format_date(nowdate(), "d MMMM yyyy"),
         "target_audience": hub.target_audience or "Business owners, finance and operations leaders, and tech teams",
         "source_type": hub.source_type or "Manual Topic",
         "channel_name": hub.channel_name or "None",
+        "channel_owner_name": "None",
+        "published_date": "None",
         "video_ownership": "None",
         "description": "None",
         "transcript": "None",
     }
     if hub.source_type == "YouTube Video":
         video = frappe.db.get_value(
-            "YouTube Video", {"content_hub": hub.name}, ["channel_id", "description", "transcript"], as_dict=True
+            "YouTube Video",
+            {"content_hub": hub.name},
+            ["channel_id", "channel_name", "published_on", "description", "transcript"],
+            as_dict=True,
         ) or frappe._dict()
         transcript = (video.transcript or "").strip()
         values["description"] = (video.description or "").strip()[:DESCRIPTION_LIMIT] or "None"
         values["transcript"] = transcript[:TRANSCRIPT_LIMIT] or "None (not available; use the title and description)"
         values["video_ownership"] = "Our own video" if is_own_channel(video.channel_id) else "Third-party video"
+        values["published_date"] = _format_published_on(video.published_on)
+        values.update(_get_channel_names(video, hub))
     return values
+
+
+def _get_channel_names(video, hub):
+    """Every name the research notes must keep out: the handle, the channel title and the owner."""
+    channel = frappe.db.get_value(
+        "YouTube Channel",
+        {"parent": "YouTube Settings", "channel_id": video.channel_id},
+        ["channel_name", "channel_title", "channel_owner_name"],
+        as_dict=True,
+    ) or frappe._dict()
+    names = [channel.channel_name, channel.channel_title, video.channel_name, hub.channel_name]
+    unique = list(dict.fromkeys(name.strip() for name in names if (name or "").strip()))
+    # The channel title is usually the presenter's own name, so it stands in until someone fills the field.
+    owner = (channel.channel_owner_name or "").strip() or (channel.channel_title or "").strip()
+    return {
+        "channel_name": ", ".join(unique) or "None",
+        "channel_owner_name": owner or "None",
+    }
+
+
+def _format_published_on(published_on):
+    """published_on holds the API's ISO timestamp; show it as a plain date."""
+    try:
+        return format_date(getdate(str(published_on or "")[:10]), "d MMMM yyyy")
+    except Exception:
+        return "None"
 
 
 def _build_messages(agent, values):
@@ -283,7 +322,10 @@ def _build_messages(agent, values):
     return [{"role": roles[m.type], "content": m.content} for m in messages]
 
 
-def _format_sources(annotations):
+def _format_sources(annotations, notes=""):
+    # The agent's own prompt ends with a Sources section, so adding ours would duplicate it.
+    if re.search(r"^#{1,6}\s*Sources\b", notes, re.MULTILINE | re.IGNORECASE):
+        return ""
     sources = {}
     for item in annotations or []:
         citation = item.get("url_citation") if item.get("type") == "url_citation" else None
