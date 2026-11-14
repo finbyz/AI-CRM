@@ -3,6 +3,7 @@ from frappe.model.document import Document
 
 from ai_crm.social_media.doctype.content_hub import generation
 from ai_crm.social_media.doctype.content_hub.generation import create_nextjs_page, queue_posts, queue_posts_for_idea
+from ai_crm.social_media.doctype.content_hub.placement import plan_page_placement as _plan_page_placement
 from ai_crm.social_media.doctype.content_hub.research import queue_research, start_research_for_video
 from ai_crm.social_media.doctype.youtube_settings.youtube_settings import is_own_channel
 from ai_crm.utils.permissions import require_permission
@@ -113,6 +114,12 @@ class ContentHub(Document):
 def find_related_pages(page_name: str):
     require_permission("Content Hub", "read")
     return generation.find_related_pages(page_name)
+
+
+@frappe.whitelist(methods=["POST"])
+def plan_page_placement(page_name: str):
+    require_permission("Content Hub", "read")
+    return _plan_page_placement(page_name)
 
 
 @frappe.whitelist(methods=["POST"])

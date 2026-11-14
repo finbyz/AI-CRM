@@ -159,12 +159,18 @@ async function generate(frm, dialog, values) {
 }
 
 const NEXTJS_API = "finbyzweb.nextjs_web.doctype.nextjs_page.nextjs_page.";
-// Order matters: Related Links reads the SEO fields, and the FAQ schema syncs when FAQs are saved.
-// Related Links is ours: finbyzweb's agent has no list of real pages, so it guesses routes.
+// Order matters: Placement sets the final route and schema type, so SEO and Schema see them;
+// the FAQ schema syncs when FAQs are saved.
+// Placement is ours: it picks the section, menu and related links from live pages in the website knowledge base.
 const PAGE_STEPS = [
+	{
+		label: __("Placement: section, menu and related links"),
+		method: "ai_crm.social_media.doctype.content_hub.content_hub.plan_page_placement",
+		arg: "page_name",
+		show_message: true,
+	},
 	{ label: __("SEO title, description and keywords"), method: "generate_seo" },
 	{ label: __("FAQs"), method: "generate_faqs" },
-	{ label: __("Related links"), method: "ai_crm.social_media.doctype.content_hub.content_hub.find_related_pages", arg: "page_name" },
 	{ label: __("Schema (JSON-LD)"), method: "generate_schema" },
 ];
 
@@ -196,13 +202,14 @@ async function build_web_page(frm, output_type) {
 			)}</p>` : ""}`);
 	};
 
-	const run = async (i, call) => {
+	const run = async (i, call, show_message = false) => {
 		states[i] = { status: "running" };
 		render();
 		try {
 			const response = await call();
 			const failed = response && response.success === false;
-			states[i] = { status: failed ? "skipped" : "done", message: failed ? response.message : "" };
+			const message = response && (failed || show_message) ? response.message : "";
+			states[i] = { status: failed ? "skipped" : "done", message };
 			return response;
 		} catch (error) {
 			states[i] = { status: "failed", message: __("Failed. You can run it again from the page.") };
@@ -225,7 +232,7 @@ async function build_web_page(frm, output_type) {
 
 	for (const [i, step] of PAGE_STEPS.entries()) {
 		const method = step.method.includes(".") ? step.method : NEXTJS_API + step.method;
-		await run(i + 1, () => frappe.xcall(method, { [step.arg || "doc_name"]: page.name }));
+		await run(i + 1, () => frappe.xcall(method, { [step.arg || "doc_name"]: page.name }), step.show_message);
 	}
 
 	frm.reload_doc();
