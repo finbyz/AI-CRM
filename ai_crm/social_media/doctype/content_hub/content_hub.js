@@ -61,7 +61,7 @@ function open_generate_dialog(frm) {
 				fieldtype: "HTML",
 				depends_on: "eval:doc.output_type!='Social Media Post'",
 				options: `<p class="text-muted">${__(
-					"Creates a NextJS Page from the full research under a fresh title of our own (saved in Page Title), then fills its SEO, FAQs, related links and schema. It stays unpublished until you click Generate Page there."
+					"Creates a NextJS Page from the full research under a fresh title of our own (saved in Page Title), then fills its SEO, FAQs, related links and schema. It stays unpublished until the website team builds and publishes it."
 				)}</p>`,
 			},
 			{
@@ -198,7 +198,7 @@ async function build_web_page(frm, output_type) {
 				${steps.map((step, i) => render_step(step, states[i])).join("")}
 			</div>
 			${page ? `<p class="text-muted small mt-3">${__(
-				"Review the page, then click Generate Page there to publish it on the website."
+				"Review the page; the website team then builds and publishes it on finbyz.tech."
 			)}</p>` : ""}`);
 	};
 
