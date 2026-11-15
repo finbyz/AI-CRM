@@ -58,7 +58,8 @@ def plan_page_placement(page_name):
     menu = plan.get("menu") or {}
     if plan.get("navigation_title"):
         page.navigation_title = str(plan["navigation_title"])[:140]
-    page.hide_from_navigation = 0 if menu.get("add") else 1
+    # Menu and parent-page listing are automatic on finbyz.tech (nav-pages + "In this section", 15 Nov 2026), so the
+    # agent no longer hides pages; its menu choice is only a suggestion in the Comment.
 
     schema_type = plan.get("schema_type")
     if schema_type in SCHEMA_TYPES and frappe.db.exists("NextJS Schema Type", schema_type):
