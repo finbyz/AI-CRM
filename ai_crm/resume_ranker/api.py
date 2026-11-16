@@ -230,15 +230,21 @@ def _rank_applicant(applicant_name):
     _save_ranking(applicant, result, score)
 
 
+def _fit_data(value, limit=140):
+    """Skill Score skill/reason are Data fields (140 chars); AI text can be longer."""
+    value = frappe.utils.cstr(value).strip()
+    return value if len(value) <= limit else value[: limit - 3].rstrip() + "..."
+
+
 def _apply_ranking(applicant, result, score):
     set_ai_summary(applicant, result)
 
     applicant.skill_score = []
     for skill in result.skill_scores or []:
         applicant.append("skill_score", {
-            "skill":  skill.skill_name,
+            "skill":  _fit_data(skill.skill_name),
             "score":  skill.score,
-            "reason": skill.reason,
+            "reason": _fit_data(skill.reason),
         })
 
     applicant.score = score
