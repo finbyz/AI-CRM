@@ -93,7 +93,8 @@ def _read_resume_text(file_doc):
         )
         return None
 
-    suffix = os.path.splitext(file_doc.file_name)[-1] or ".pdf"
+    name_suffix = os.path.splitext(file_doc.file_name)[-1].lower()
+    suffix = _detect_suffix(content_bytes, name_suffix) or name_suffix or ".pdf"
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
@@ -110,13 +111,70 @@ def _read_resume_text(file_doc):
             "Resume Ranker: could not extract text from resume",
             f"{file_doc.name} ({file_doc.file_name}): {result.get('error')}",
         )
+        _note_unreadable_resume(file_doc, result.get("error"))
         return None
 
     return result.get("content")
 
 
+def _detect_suffix(content_bytes, name_suffix=""):
+    """Return the real file type from the first bytes, so a misnamed file
+    (a PDF saved as .docx, a .doc renamed .docx) still goes to the right extractor."""
+    head = (content_bytes or b"")[:8]
+    if head.startswith(b"%PDF"):
+        return ".pdf"
+    if head.startswith(b"PK"):
+        return name_suffix if name_suffix == ".xlsx" else ".docx"
+    if head.startswith(b"\xd0\xcf\x11\xe0"):
+        return ".doc"
+    return None
+
+
+def _extract_doc_to_text(file_path):
+    """Old Word .doc: use antiword or catdoc when the server has one installed."""
+    import shutil
+    import subprocess
+
+    for tool in ("antiword", "catdoc"):
+        if shutil.which(tool):
+            try:
+                out = subprocess.run(
+                    [tool, file_path], capture_output=True, timeout=60, check=True
+                ).stdout.decode("utf-8", "ignore").strip()
+            except Exception as exc:
+                return False, None, f"{tool} failed: {exc}"
+            if out:
+                return True, out, None
+            return False, None, "No text found in .doc file"
+    return False, None, "Unsupported file type: .doc (install antiword on the server to read it)"
+
+
+def _note_unreadable_resume(file_doc, error):
+    """Tell HR on the applicant that this resume needs a manual look."""
+    if file_doc.attached_to_doctype != "Job Applicant" or not file_doc.attached_to_name:
+        return
+    error = frappe.utils.cstr(error)
+    if "No extractable text" in error:
+        reason = _("it looks like a scanned image with no text layer")
+    elif "file type: .doc" in error or "in .doc file" in error:
+        reason = _("it is an old Word .doc file")
+    else:
+        reason = _("the file could not be opened")
+    try:
+        frappe.get_doc("Job Applicant", file_doc.attached_to_name).add_comment(
+            "Comment",
+            _("AI Resume Ranker could not read the resume {0} because {1}. "
+              "Please review it manually, or ask the candidate for a text PDF or .docx.").format(
+                file_doc.file_name, reason
+            ),
+        )
+    except Exception:
+        frappe.log_error("Resume Ranker: could not add unreadable-resume comment")
+
+
 def _extract_text_from_local_file(file_path, suffix):
     extractors = {
+        ".doc": _extract_doc_to_text,
         ".csv": extract_csv_to_text,
         ".docx": extract_docx_to_text,
         ".pdf": extract_pdf_to_text,
@@ -200,6 +258,15 @@ def _rank_applicant(applicant_name):
 
     job_opening = frappe.get_doc("Job Opening", applicant.job_title)
     skills = [row.skill for row in job_opening.required_skills]
+
+    if not skills and (job_opening.description or job_opening.small_description or job_opening.skills):
+        # extract the opening's skills once, instead of failing every applicant until someone does
+        try:
+            _extract_and_save_skills(job_opening)
+        except Exception:
+            frappe.log_error("Resume Ranker: automatic skill extraction failed", job_opening.name)
+        job_opening.reload()
+        skills = [row.skill for row in job_opening.required_skills]
 
     if not skills:
         frappe.log_error(
@@ -315,8 +382,18 @@ def extract_skills_from_job_opening(job_opening_name: str):
     """Extract required skills from a Job Opening using the configured AI agent."""
     frappe.has_permission("Job Opening", "write", doc=job_opening_name, throw=True)
 
+    required_skills = _extract_and_save_skills(frappe.get_doc("Job Opening", job_opening_name))
+
+    return {
+        "success": True,
+        "message": f"Successfully extracted {len(required_skills)} skills",
+        "skills": required_skills,
+    }
+
+
+def _extract_and_save_skills(job_opening):
+    """Fill the opening's required_skills from its description with the configured agent."""
     agent = get_agent("job_skills_extractor_agent", "Job Skills Extractor Agent")
-    job_opening = frappe.get_doc("Job Opening", job_opening_name)
 
     result = agent.agent_service.invoke(
         designation=job_opening.designation or "",
@@ -330,12 +407,7 @@ def extract_skills_from_job_opening(job_opening_name: str):
     for skill in required_skills:
         job_opening.append("required_skills", {"skill": skill})
     job_opening.save()
-
-    return {
-        "success": True,
-        "message": f"Successfully extracted {len(required_skills)} skills",
-        "skills": required_skills,
-    }
+    return required_skills
 
 
 @frappe.whitelist(methods=["POST"])
