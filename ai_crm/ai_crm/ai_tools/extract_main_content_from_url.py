@@ -24,10 +24,7 @@ def extract_main_content_from_url_tool(url: str) -> str:
         return f"Error fetching URL: {e}"
 
     soup = BeautifulSoup(response.text, "html.parser")
-    main_tag = soup.find("main")
-    if main_tag:
-        text = main_tag.get_text(separator="\n", strip=True)
-        return text
-    else:
-        body = soup.find("body")
-        return body.get_text(separator="\n", strip=True)
+    # <main> first, then <body>; pages with neither (plain text, JSON, fragments) use the whole document
+    root = soup.find("main") or soup.find("body") or soup
+    text = root.get_text(separator="\n", strip=True)
+    return text or "No readable text found at this URL."
