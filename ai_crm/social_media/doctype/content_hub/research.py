@@ -192,7 +192,7 @@ def _get_research_agent():
 def _openrouter_chat(llm_name, payload, timeout, full_message=False):
     llm = frappe.get_doc("LLM", llm_name)
     if llm.provider != "OpenRouter":
-        frappe.throw(_("{0} is not an OpenRouter model. Content Hub calls OpenRouter directly.").format(llm_name))
+        return _provider_chat(llm, payload, timeout, full_message)
 
     provider = frappe.get_doc("LLM Provider", llm.provider)
     api_base = (provider.api_base or OPENROUTER_API_BASE).rstrip("/")
@@ -206,6 +206,46 @@ def _openrouter_chat(llm_name, payload, timeout, full_message=False):
         frappe.throw(_("OpenRouter request failed ({0}): {1}").format(response.status_code, response.text[:300]))
 
     message = ((response.json().get("choices") or [{}])[0].get("message")) or {}
+    return message if full_message else (message.get("content") or "").strip()
+
+
+def _provider_chat(llm, payload, timeout, full_message=False):
+    """Same call through litellm for any other LLM Provider (Anthropic, Google, OpenAI ...)."""
+    import litellm
+    from finbyzai.ai.generation import GenerationPolicy
+
+    provider = frappe.get_doc("LLM Provider", llm.provider)
+    params = {k: v for k, v in payload.items() if k not in ("plugins", "reasoning", "response_format")}
+    if any(p.get("id") == "web" for p in payload.get("plugins") or []):
+        params["web_search_options"] = {"search_context_size": "medium"}
+    effort = (payload.get("reasoning") or {}).get("effort")
+    if effort and "Low" in GenerationPolicy(llm.name).levels:
+        params["reasoning_effort"] = effort
+    if payload.get("response_format") and not llm.name.startswith("anthropic/"):
+        # Anthropic builds JSON mode from a forced tool call, which Claude 5.5 models reject;
+        # callers already read JSON from the text reply.
+        params["response_format"] = payload["response_format"]
+    params = GenerationPolicy(llm.name).resolve(params)
+    try:
+        response = litellm.completion(
+            model=llm.name,
+            api_key=(provider.get_password("api_key", raise_exception=False) or "").strip() or None,
+            api_base=provider.api_base or None,
+            timeout=timeout,
+            **params,
+        )
+    except Exception as error:
+        frappe.throw(_("{0} request failed: {1}").format(llm.provider, str(error)[:300]))
+
+    message = response.choices[0].message.model_dump() if response.choices else {}
+    # Anthropic web search returns citations, not OpenRouter-style annotations; map them for _format_sources.
+    citations = (message.get("provider_specific_fields") or {}).get("citations") or []
+    annotations = list(message.get("annotations") or [])
+    for group in citations:
+        for item in group if isinstance(group, list) else [group]:
+            if isinstance(item, dict) and item.get("url"):
+                annotations.append({"type": "url_citation", "url_citation": {"url": item["url"], "title": item.get("title")}})
+    message["annotations"] = annotations
     return message if full_message else (message.get("content") or "").strip()
 
 
