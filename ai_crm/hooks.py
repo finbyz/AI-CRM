@@ -125,3 +125,11 @@ fixtures = [
         "filters": {"name": ["in", ["YouTube Content Ideas Ready", "YouTube Relevant Videos Found"]]}
     },
 ]
+
+# FinByzAI hub (TASK41809): tools for Flow agents, and the AI Function they use
+flow_tools = [
+	"ai_crm.flow_tools.get_youtube_video_transcription",
+	"ai_crm.flow_tools.generate_email_image",
+]
+finbyzai_prompts = ["ai_crm.flow_tools.prompts"]
+finbyzai_functions = ["ai_crm.flow_tools.functions"]
