@@ -86,3 +86,13 @@ class TestTranscriptTool(IntegrationTestCase):
 
 	def test_a_bad_link_is_an_error_not_a_crash(self):
 		self.assertIn("error", flow_tools.get_youtube_video_transcription.func("https://example.com/x", ctx=None))
+
+
+class TestSocialMediaImage(IntegrationTestCase):
+	def test_the_function_takes_the_old_agents_model_and_the_callers_query(self):
+		(email, social) = flow_tools.functions()
+		prompts = {p["name"]: p for p in flow_tools.prompts()}
+		self.assertEqual(social["kind"], "Image")
+		self.assertEqual(social["image_models"][0], "openrouter/google/gemini-3.1-flash-image")
+		self.assertEqual(prompts["social_media_image"]["user"], "{{ query }}")
+		self.assertEqual(email["name"], "email_image")

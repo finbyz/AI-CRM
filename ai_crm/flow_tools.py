@@ -90,7 +90,11 @@ def save_image(output: Any) -> str:
 
 
 def prompts() -> list[dict]:
-	return [{"name": "email_image", "category": "Email", "system": "", "user": "{{ prompt }}"}]
+	return [
+		{"name": "email_image", "category": "Email", "system": "", "user": "{{ prompt }}"},
+		# the old Social Media Image Generation Agent had no prompt text: the caller's query was the prompt
+		{"name": "social_media_image", "category": "Social media", "system": "", "user": "{{ query }}"},
+	]
 
 
 def functions() -> list[dict]:
@@ -106,5 +110,13 @@ def functions() -> list[dict]:
 				"openai/gpt-image-1",
 			],
 			"timeout": 120,
-		}
+		},
+		{
+			"name": "social_media_image",
+			"kind": "Image",
+			"prompt": "social_media_image",
+			"description": "An image for a social media post. Replaces the Social Media Image Generation Agent.",
+			"image_models": ["openrouter/google/gemini-3.1-flash-image", "openrouter/google/gemini-2.5-flash-image"],
+			"timeout": 120,
+		},
 	]
