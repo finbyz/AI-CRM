@@ -58,3 +58,31 @@ class TestAICRMFlowTools(IntegrationTestCase):
 		self.assertFalse(function.model)
 		self.assertFalse(function.image_llm)
 		self.assertEqual(function.enabled, 0)
+
+
+class TestTranscriptTool(IntegrationTestCase):
+	"""The tool reads the dict that transcript_service.fetch_transcript returns."""
+
+	MODULE = "ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services.transcript_service.fetch_transcript"
+
+	def test_the_service_still_takes_interactive(self):
+		import inspect
+
+		from ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services import transcript_service
+
+		self.assertIn("interactive", inspect.signature(transcript_service.fetch_transcript).parameters)
+
+	def test_transcript_is_returned_and_the_caller_waits_for_a_slot(self):
+		with patch(self.MODULE, return_value={"success": True, "transcript": "hello world"}) as fetch:
+			result = flow_tools.get_youtube_video_transcription.func("https://youtu.be/dQw4w9WgXcQ", ctx=None)
+		fetch.assert_called_once_with("dQw4w9WgXcQ", interactive=True)
+		self.assertEqual(result, {"video_id": "dQw4w9WgXcQ", "transcript": "hello world"})
+
+	def test_a_deferred_fetch_gives_the_reason(self):
+		reply = {"success": False, "transcript": "", "deferred": True, "retryable": True, "error": "cooling down"}
+		with patch(self.MODULE, return_value=reply):
+			result = flow_tools.get_youtube_video_transcription.func("dQw4w9WgXcQ", ctx=None)
+		self.assertEqual(result, {"video_id": "dQw4w9WgXcQ", "error": "cooling down"})
+
+	def test_a_bad_link_is_an_error_not_a_crash(self):
+		self.assertIn("error", flow_tools.get_youtube_video_transcription.func("https://example.com/x", ctx=None))
