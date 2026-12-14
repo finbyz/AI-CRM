@@ -33,14 +33,15 @@ def get_youtube_video_transcription(
 ) -> dict:
 	"""Get the transcript (captions) of a YouTube video."""
 	from ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services.transcript_service import (
-		fetch_transcript,
+		fetch_transcript_single_attempt,
 	)
 
 	try:
 		video_id = extract_video_id(video_url_or_id)
 	except ValueError as exc:
 		return {"error": str(exc)}
-	result = fetch_transcript(video_id, interactive=True)
+	token = frappe.get_single("YouTube Settings").get_password("transcript_io_api_token", raise_exception=False)
+	result = fetch_transcript_single_attempt(video_id, token)
 	if not result.get("success"):
 		return {"video_id": video_id, "error": result.get("error") or _("Transcript unavailable.")}
 	return {"video_id": video_id, "transcript": result["transcript"]}

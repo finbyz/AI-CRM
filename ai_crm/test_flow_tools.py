@@ -22,14 +22,14 @@ class TestAICRMFlowTools(IntegrationTestCase):
 			flow_tools.extract_video_id("https://example.com/watch")
 
 	def test_email_image_is_logged_and_saved(self):
-		if not frappe.db.get_value("LLM", IMAGE_LLM, "supports_image_generation"):
-			self.skipTest(f"{IMAGE_LLM} is not an image LLM here")
+		if not frappe.db.get_value("Flow Model", IMAGE_LLM, "enabled"):
+			self.skipTest(f"{IMAGE_LLM} is not an enabled Flow Model here")
 		from finbyzai.hub import registry
 
 		registry.sync_prompt("ai_crm", flow_tools.prompts()[0])
 		registry.sync_function("ai_crm", flow_tools.functions()[0])
 		function = frappe.get_doc("AI Function", "email_image")
-		self.assertEqual((function.kind, function.image_llm, function.enabled), ("Image", IMAGE_LLM, 1))
+		self.assertEqual((function.kind, function.model, function.enabled), ("Image", IMAGE_LLM, 1))
 		reply = SimpleNamespace(data=[SimpleNamespace(b64_json=PNG, url=None)], usage=None, _hidden_params={})
 		with patch("litellm.image_generation", return_value=reply) as call:
 			result = flow_tools.generate_email_image.func("A navy office desk", ctx=None)
@@ -52,34 +52,33 @@ class TestAICRMFlowTools(IntegrationTestCase):
 
 		registry.sync_prompt("ai_crm", {"name": "hubtest_image", "system": "", "user": "{{ prompt }}"})
 		registry.sync_function(
-			"ai_crm", {"name": "hubtest_image", "kind": "Image", "prompt": "hubtest_image", "image_models": ["no-such-llm"]}
+			"ai_crm", {"name": "hubtest_image", "kind": "Image", "prompt": "hubtest_image", "image_models": ["no-such-model"]}
 		)
 		function = frappe.get_doc("AI Function", "hubtest_image")
 		self.assertFalse(function.model)
-		self.assertFalse(function.image_llm)
 		self.assertEqual(function.enabled, 0)
 
 
 class TestTranscriptTool(IntegrationTestCase):
-	"""The tool reads the dict that transcript_service.fetch_transcript returns."""
+	"""The tool reads the dict that transcript_service.fetch_transcript_single_attempt returns."""
 
-	MODULE = "ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services.transcript_service.fetch_transcript"
+	MODULE = "ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services.transcript_service.fetch_transcript_single_attempt"
 
-	def test_the_service_still_takes_interactive(self):
+	def test_the_service_function_exists_with_a_token_argument(self):
 		import inspect
 
 		from ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services import transcript_service
 
-		self.assertIn("interactive", inspect.signature(transcript_service.fetch_transcript).parameters)
+		self.assertIn("api_token", inspect.signature(transcript_service.fetch_transcript_single_attempt).parameters)
 
-	def test_transcript_is_returned_and_the_caller_waits_for_a_slot(self):
+	def test_transcript_is_returned(self):
 		with patch(self.MODULE, return_value={"success": True, "transcript": "hello world"}) as fetch:
 			result = flow_tools.get_youtube_video_transcription.func("https://youtu.be/dQw4w9WgXcQ", ctx=None)
-		fetch.assert_called_once_with("dQw4w9WgXcQ", interactive=True)
+		self.assertEqual(fetch.call_args.args[0], "dQw4w9WgXcQ")
 		self.assertEqual(result, {"video_id": "dQw4w9WgXcQ", "transcript": "hello world"})
 
-	def test_a_deferred_fetch_gives_the_reason(self):
-		reply = {"success": False, "transcript": "", "deferred": True, "retryable": True, "error": "cooling down"}
+	def test_a_failed_fetch_gives_the_reason(self):
+		reply = {"success": False, "transcript": "", "error": "cooling down"}
 		with patch(self.MODULE, return_value=reply):
 			result = flow_tools.get_youtube_video_transcription.func("dQw4w9WgXcQ", ctx=None)
 		self.assertEqual(result, {"video_id": "dQw4w9WgXcQ", "error": "cooling down"})
