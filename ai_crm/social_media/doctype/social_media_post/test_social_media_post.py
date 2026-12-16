@@ -1,6 +1,7 @@
 # Copyright (c) 2025, Finbyz Tech Pvt Ltd and Contributors
 # See license.txt
 
+import base64
 from unittest.mock import patch
 
 import frappe
@@ -148,3 +149,48 @@ class TestSocialMediaPost(FrappeTestCase):
         with patch.object(frappe.db, "sql", return_value=[frappe._dict(status="Publishing", post_on=None)]):
             with self.assertRaises(frappe.ValidationError):
                 post._claim_for_publishing()
+
+
+class TestPostImage(FrappeTestCase):
+    """The post image goes through the hub AI Function social_media_image (TASK41809)."""
+
+    def test_image_comes_from_the_hub_function_without_an_agent(self):
+        from ai_crm.social_media.doctype.social_media_post import social_media_post
+
+        post = TestSocialMediaPost.make_post(None, name="hubtest-post", content="ERP for exporters")
+        reply = {"output": base64.b64encode(b"png bytes").decode(), "ai_call": "x"}
+        with (
+            patch("finbyzai.hub.functions.run_function", return_value=reply) as run,
+            patch.object(SocialMediaPost, "check_permission"),
+            patch.object(SocialMediaPost, "save"),
+            patch("frappe.model.document.Document.insert", autospec=True, side_effect=lambda doc, **kw: doc) as insert,
+        ):
+            self.assertEqual(post.generate_image("blue tones"), {"status": "success"})
+        name, inputs = run.call_args.args
+        self.assertEqual(name, "social_media_image")
+        self.assertIn("ERP for exporters", inputs["query"])
+        self.assertIn("blue tones", inputs["query"])
+        self.assertEqual(insert.call_args.args[0].content, b"png bytes")
+        self.assertEqual(post.image_generation_prompt, inputs["query"])
+        self.assertTrue(callable(social_media_post._generate_image))
+
+    def test_a_busy_model_gives_a_clear_message(self):
+        post = TestSocialMediaPost.make_post(None, name="hubtest-post")
+        with (
+            patch("finbyzai.hub.functions.run_function", side_effect=Exception("429 Too Many Requests")),
+            patch.object(SocialMediaPost, "check_permission"),
+            patch("frappe.log_error"),
+        ):
+            with self.assertRaisesRegex(frappe.ValidationError, "busy"):
+                post.generate_image()
+
+    def test_image_bytes_reads_base64_or_a_url(self):
+        from ai_crm.flow_tools import image_bytes
+
+        self.assertEqual(image_bytes(base64.b64encode(b"abc").decode()), b"abc")
+        response = type("R", (), {"content": b"from url", "raise_for_status": lambda self: None})()
+        with patch("requests.get", return_value=response) as get:
+            self.assertEqual(image_bytes("https://cdn.example.com/a.png"), b"from url")
+        get.assert_called_once()
+        with self.assertRaisesRegex(frappe.ValidationError, "no image"):
+            image_bytes("")

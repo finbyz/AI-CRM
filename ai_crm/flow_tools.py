@@ -68,7 +68,20 @@ def generate_email_image(
 
 
 def save_image(output: Any) -> str:
-	"""A public File for the generated image: base64 data, or a URL the provider returned."""
+	"""A public File for the generated image."""
+	file = frappe.get_doc(
+		{
+			"doctype": "File",
+			"file_name": f"ai_email_img_{frappe.generate_hash(length=8)}.png",
+			"content": image_bytes(output),
+			"is_private": 0,
+		}
+	).insert(ignore_permissions=True)
+	return file.file_url
+
+
+def image_bytes(output: Any) -> bytes:
+	"""The bytes of an Image function's output: base64 data, or a URL the provider returned."""
 	if not output:
 		frappe.throw(_("The image model returned no image."))
 	if isinstance(output, str) and output.startswith(("http://", "https://")):
@@ -76,18 +89,8 @@ def save_image(output: Any) -> str:
 
 		response = requests.get(output, timeout=IMAGE_TIMEOUT)
 		response.raise_for_status()
-		content = response.content
-	else:
-		content = base64.b64decode(output)
-	file = frappe.get_doc(
-		{
-			"doctype": "File",
-			"file_name": f"ai_email_img_{frappe.generate_hash(length=8)}.png",
-			"content": content,
-			"is_private": 0,
-		}
-	).insert(ignore_permissions=True)
-	return file.file_url
+		return response.content
+	return base64.b64decode(output)
 
 
 def prompts() -> list[dict]:

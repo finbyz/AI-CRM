@@ -1,8 +1,6 @@
 # Copyright (c) 2025, finbyz and contributors
 # For license information, please see license.txt
 
-import base64
-
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -686,21 +684,9 @@ class SocialMediaPost(Document):
         if not (self.content or "").strip():
             frappe.throw(_("Write the post content first; the image is based on it."))
 
-        setting = frappe.get_single("Content Hub Setting")
-        credential_doc = self.get_credentials()
-        agent_name = None
-        if credential_doc and not getattr(credential_doc, "use_default_ai_agents", False):
-            agent_name = getattr(credential_doc, "image_generation_agent", None)
-        agent_name = agent_name or setting.image_generation_agent
-        if not agent_name:
-            frappe.throw(_("No Image Generation Agent configured in Content Hub Setting"))
-
         prompt_text = _general_image_prompt(self.platform, self.content, instruction)
         try:
-            image_response = frappe.get_doc("AI Agent", agent_name).agent_service.invoke(
-                query=prompt_text, size=setting.image_size
-            )
-            image_bytes = base64.b64decode(image_response.images[0])
+            image_bytes = _generate_image(prompt_text)
         except Exception as e:
             frappe.log_error(frappe.get_traceback(), f"Image generation failed: {self.name}")
             if "429" in str(e):
@@ -721,6 +707,17 @@ class SocialMediaPost(Document):
         self.image_generation_prompt = prompt_text
         self.save()
         return {"status": "success"}
+
+
+def _generate_image(prompt):
+    """Through the hub AI Function social_media_image (TASK41809), so each call is an AI Call
+    within the hub's budgets. It replaces the Social Media Image Generation Agent and the
+    image agents set in Content Hub Setting and on the credentials."""
+    from finbyzai.hub.functions import run_function
+
+    from ai_crm.flow_tools import image_bytes
+
+    return image_bytes(run_function("social_media_image", {"query": prompt})["output"])
 
 
 def _general_image_prompt(platform, content, instruction=""):
