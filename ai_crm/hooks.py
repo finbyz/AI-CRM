@@ -1,12 +1,21 @@
 app_name = "ai_crm"
-app_title = "Ai CRM"
-app_publisher = "Finbyz Tech Pvt Ltd"
-app_description = "this is ai powered crm system"
+app_title = "AI CRM"
+app_publisher = "FinByz Tech Pvt Ltd"
+app_description = "AI sales and marketing engine for ERPNext on FinByzAI: social posts, YouTube and Reddit monitoring, lead follow-ups and resume ranking"
 app_email = "info@finbyz.tech"
 app_license = "gpl-3.0"
 
 # Installation
-required_apps = ["finbyz/finbyzai"]
+required_apps = ["erpnext", "hrms", "finbyzai"]
+
+add_to_apps_screen = [
+	{
+		"name": "ai_crm",
+		"logo": "/assets/ai_crm/images/ai_crm-logo.svg",
+		"title": "AI CRM",
+		"route": "/app/content-hub",
+	}
+]
 # Uninstallation
 # ------------
 
@@ -126,7 +135,7 @@ fixtures = [
     },
 ]
 
-# FinByzAI hub (TASK41809): tools for Flow agents, and the AI Function they use
+# FinByzAI hub: tools for Flow agents, and the AI Function they use
 flow_agents = ["ai_crm.flow_agents.agents"]
 flow_tools = [
 	"ai_crm.flow_tools.get_youtube_video_transcription",

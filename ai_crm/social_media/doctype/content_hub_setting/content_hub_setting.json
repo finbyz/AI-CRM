@@ -19,6 +19,23 @@
   "brand_voice",
   "approval_section",
   "approver_roles",
+  "brand_tab",
+  "brand_company_name",
+  "brand_short_name",
+  "brand_about",
+  "brand_website",
+  "brand_email",
+  "brand_tagline",
+  "brand_column_break",
+  "brand_logo",
+  "brand_logo_dark",
+  "brand_logo_mark",
+  "brand_colors_section",
+  "brand_dark_color",
+  "brand_accent_color",
+  "brand_highlight_color",
+  "chat_section",
+  "chat_knowledge_base",
   "creative_tab",
   "creative_skill",
   "resume_ranker_tab",
@@ -119,12 +136,110 @@
    "options": "Has Role"
   },
   {
+   "fieldname": "brand_tab",
+   "fieldtype": "Tab Break",
+   "label": "Brand"
+  },
+  {
+   "fieldname": "brand_company_name",
+   "fieldtype": "Data",
+   "label": "Company Name",
+   "description": "Shown on creatives and given to the AI. Empty: the default company in Global Defaults."
+  },
+  {
+   "fieldname": "brand_short_name",
+   "fieldtype": "Data",
+   "label": "Short Name",
+   "description": "Used in slide footers and as the logo text when no logo is attached. Empty: the company name."
+  },
+  {
+   "fieldname": "brand_about",
+   "fieldtype": "Small Text",
+   "label": "About the Company",
+   "description": "One or two sentences on what you do and for whom. The AI uses it for page titles, internal links and chat answers."
+  },
+  {
+   "fieldname": "brand_website",
+   "fieldtype": "Data",
+   "label": "Website",
+   "description": "For example example.com. Shown on creatives."
+  },
+  {
+   "fieldname": "brand_email",
+   "fieldtype": "Data",
+   "label": "Contact Email",
+   "options": "Email",
+   "description": "Shown on creatives."
+  },
+  {
+   "fieldname": "brand_tagline",
+   "fieldtype": "Data",
+   "label": "Tagline",
+   "description": "Short line on the last slide and the one-pager footer."
+  },
+  {
+   "fieldname": "brand_column_break",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "brand_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo for Light Backgrounds",
+   "description": "Wide logo, PNG or SVG, under 2 MB."
+  },
+  {
+   "fieldname": "brand_logo_dark",
+   "fieldtype": "Attach Image",
+   "label": "Logo for Dark Backgrounds",
+   "description": "Empty: the light-background logo is used."
+  },
+  {
+   "fieldname": "brand_logo_mark",
+   "fieldtype": "Attach Image",
+   "label": "Logo Mark",
+   "description": "Small square mark for the one-pager footer."
+  },
+  {
+   "fieldname": "brand_colors_section",
+   "fieldtype": "Section Break",
+   "label": "Colours"
+  },
+  {
+   "fieldname": "brand_dark_color",
+   "fieldtype": "Color",
+   "label": "Dark Colour",
+   "description": "Backgrounds of dark slides and bands."
+  },
+  {
+   "fieldname": "brand_accent_color",
+   "fieldtype": "Color",
+   "label": "Accent Colour",
+   "description": "Eyebrows, buttons and highlights."
+  },
+  {
+   "fieldname": "brand_highlight_color",
+   "fieldtype": "Color",
+   "label": "Highlight Colour",
+   "description": "The italic part of titles and icons."
+  },
+  {
+   "fieldname": "chat_section",
+   "fieldtype": "Section Break",
+   "label": "Chat Agent"
+  },
+  {
+   "fieldname": "chat_knowledge_base",
+   "fieldtype": "Data",
+   "label": "Chat Knowledge Base",
+   "description": "Name of the Flow knowledge base the chat agent answers from, for example your website. Empty: the chat agent is not set up."
+  },
+  {
    "fieldname": "creative_tab",
    "fieldtype": "Tab Break",
    "label": "Creative Skill"
   },
   {
-   "description": "Paste the full FinByz style skill here. It is sent to the model with every Generate Creative request, on top of the Brand Voice and the chosen Creative Template's instructions. Colours, fonts, logo and layouts are enforced by the built-in templates, so the model applies the skill's tone and writing rules to the text.",
+   "description": "Paste your creative style skill here. It is sent to the model with every Generate Creative request, on top of the Brand Voice and the chosen Creative Template's instructions. Colours, fonts, logo and layouts are enforced by the built-in templates, so the model applies the skill's tone and writing rules to the text.",
    "fieldname": "creative_skill",
    "fieldtype": "Markdown Editor",
    "label": "Creative Skill (Markdown)"
@@ -153,7 +268,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-24 10:00:00.000000",
+ "modified": "2026-12-22 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Social Media",
  "name": "Content Hub Setting",

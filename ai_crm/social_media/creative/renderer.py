@@ -3,7 +3,7 @@
 #
 # Turns validated creative content into on-brand PNGs and a PDF.
 # The AI only ever supplies text: layout, colours, fonts and logos come from the
-# templates here, so every creative matches the FinByz design system.
+# templates here, so every creative matches the brand set in Content Hub Setting.
 
 import tempfile
 from dataclasses import dataclass, field
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from ai_crm.social_media.creative.brand import A4, BRAND, BRAND_DIR, ICONS, SIZES, TEMPLATE_DIR
+from ai_crm.social_media.creative.brand import A4, BRAND_DIR, ICONS, SIZES, TEMPLATE_DIR, get_brand
 from ai_crm.social_media.creative.schema import validate_document, validate_slides
 
 _env = Environment(
@@ -65,7 +65,7 @@ def render_document(data, strict=False):
 
 
 def _context():
-    return {"brand": BRAND, "icons": ICONS, "asset": BRAND_DIR.as_uri()}
+    return {"brand": get_brand(), "icons": ICONS, "asset": BRAND_DIR.as_uri()}
 
 
 def _render(html, selector, width, height):

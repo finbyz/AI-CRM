@@ -2,10 +2,9 @@ import frappe
 
 MODEL = "openrouter/anthropic/claude-sonnet-5.5"
 
-SHARED = """Audience: business owners, CFOs and operations heads evaluating or running ERPNext.
-FinByz Tech: ERPNext and Frappe implementation partner with genuine accounting depth and AI built into the core.
+SHARED = """Audience: business owners and managers who could buy what the company sells.
 Voice: confident, practical and specific. Speak to one business problem and its fix; no hype, no buzzwords.
-Prefer concrete ERPNext features, workflows and outcomes over generic claims.
+Prefer concrete features, workflows and outcomes over generic claims.
 Only use numbers, client names or quotes that appear in the brief or the post text."""
 
 TEMPLATES = [

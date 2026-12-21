@@ -1,22 +1,88 @@
-# Copyright (c) 2026, finbyz and contributors
+# Copyright (c) 2026, FinByz Tech Pvt Ltd and contributors
 # For license information, please see license.txt
 #
-# FinByz brand constants for rendered creatives. Colours, fonts and logos live in
-# the templates and public/brand; this module holds the text identity and the
-# icon library the AI is allowed to pick from.
+# Brand for rendered creatives. Every company detail (name, website, email, tagline,
+# logos, colours) comes from the Brand tab of Content Hub Setting, so each site shows
+# its own brand. This module also holds the canvas sizes and the icon library the AI
+# is allowed to pick from. Fonts are open-licence files in public/brand/fonts.
 
+import base64
+import mimetypes
+import re
 from pathlib import Path
 
 BRAND_DIR = Path(__file__).resolve().parents[2] / "public" / "brand"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
-BRAND = {
-    "company": "FinByz Tech Pvt. Ltd.",
-    "short_name": "FinByz Tech",
-    "website": "finbyz.tech",
-    "email": "info@finbyz.com",
-    "tagline": "Steer Your Vision",
-}
+# Used when a colour is not set in Content Hub Setting.
+DEFAULT_COLORS = {"dark": "#1e2a3a", "accent": "#e8833a", "highlight": "#3b82c4"}
+HEX_COLOR = re.compile(r"^#(?:[0-9a-fA-F]{3}){1,2}$")
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+
+
+def get_brand(settings=None):
+    """Brand details for the templates, read from Content Hub Setting."""
+    import frappe
+
+    if settings is None:
+        settings = frappe.get_cached_doc("Content Hub Setting")
+    get = lambda field: (settings.get(field) or "").strip()  # noqa: E731
+
+    company = get("brand_company_name") or frappe.db.get_single_value("Global Defaults", "default_company") or ""
+    website = re.sub(r"^https?://", "", get("brand_website")).rstrip("/")
+    return {
+        "company": company,
+        "short_name": get("brand_short_name") or company,
+        "website": website,
+        "email": get("brand_email"),
+        "tagline": get("brand_tagline"),
+        "logo_light": _logo_data_uri(get("brand_logo")),
+        "logo_dark": _logo_data_uri(get("brand_logo_dark") or get("brand_logo")),
+        "logo_mark": _logo_data_uri(get("brand_logo_mark")),
+        "colors": {
+            key: value if HEX_COLOR.match(value) else default
+            for key, default in DEFAULT_COLORS.items()
+            for value in [get(f"brand_{key}_color")]
+        },
+    }
+
+
+def company_context(settings=None):
+    """One line on the company for AI prompts: name plus the About text, or empty."""
+    import frappe
+
+    if settings is None:
+        settings = frappe.get_cached_doc("Content Hub Setting")
+    company = (settings.get("brand_company_name") or "").strip() or (
+        frappe.db.get_single_value("Global Defaults", "default_company") or ""
+    )
+    about = (settings.get("brand_about") or "").strip()
+    if company and about:
+        return f"{company}: {about}"
+    return company or about
+
+
+def _logo_data_uri(file_url):
+    """Inline an attached logo so the sandboxed renderer can show it without network access."""
+    if not file_url:
+        return ""
+    import frappe
+
+    try:
+        file = frappe.get_doc("File", {"file_url": file_url})
+        content = file.get_content()
+    except Exception:
+        frappe.log_error(title="ai_crm: brand logo not readable", message=frappe.get_traceback())
+        return ""
+    if isinstance(content, str):
+        content = content.encode()
+    if not content or len(content) > MAX_LOGO_BYTES:
+        return ""
+    mime = mimetypes.guess_type(file_url)[0] or "image/png"
+    if not mime.startswith("image/"):
+        return ""
+    return f"data:{mime};base64,{base64.b64encode(content).decode()}"
+
 
 # Canvas sizes in CSS px. Slides are rendered at 1x, which is LinkedIn's native size.
 SIZES = {
@@ -26,8 +92,7 @@ SIZES = {
 }
 A4 = (794, 1123)
 
-# 24x24 single-stroke icons (FinByz design system section 7, plus a few extras
-# in the same weight). The AI may only reference these names.
+# 24x24 single-stroke icons, all in one weight. The AI may only reference these names.
 ICONS = {
     "calendar": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/>',
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',

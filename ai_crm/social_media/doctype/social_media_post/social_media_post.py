@@ -710,7 +710,7 @@ class SocialMediaPost(Document):
 
 
 def _generate_image(prompt):
-    """Through the hub AI Function social_media_image (TASK41809), so each call is an AI Call
+    """Through the hub AI Function social_media_image, so each call is an AI Call
     within the hub's budgets. It replaces the Social Media Image Generation Agent and the
     image agents set in Content Hub Setting and on the credentials."""
     from finbyzai.hub.functions import run_function

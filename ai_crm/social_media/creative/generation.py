@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 
 from ai_crm.social_media.creative.renderer import render_document, render_slides
+from ai_crm.social_media.creative.brand import company_context
 from ai_crm.social_media.creative.schema import (
     CreativeValidationError,
     describe_document_for_prompt,
@@ -35,7 +36,7 @@ MAX_ATTEMPTS = 2
 # Pure helpers (no database access)
 # --------------------------------------------------------------------------- #
 def build_messages(fmt, brief, title="", post_text="", instructions="", brand_voice="",
-                   example=None, min_slides=5, max_slides=8, skill=""):
+                   example=None, min_slides=5, max_slides=8, skill="", company=""):
     """Return (system, user) prompts for the writing model."""
     if fmt == "One Pager":
         shape = '{"eyebrow": ..., "title": ..., "title_emphasis": ..., "lede": ..., "blocks": [...]}'
@@ -54,8 +55,9 @@ def build_messages(fmt, brief, title="", post_text="", instructions="", brand_vo
             "every slide pull the reader to the next."
         )
 
-    system = f"""You write the words for FinByz Tech social media creatives. The visual design is fixed \
-by our brand templates; you only choose layouts and write the text.
+    writer_for = f"social media creatives for {company}" if company else "social media creatives"
+    system = f"""You write the words for {writer_for}. The visual design is fixed \
+by the brand templates; you only choose layouts and write the text.
 
 Return ONLY one JSON object shaped like {shape}. No markdown fences, no commentary.
 
@@ -74,7 +76,7 @@ appears in the brief or the post text; otherwise prefer points, steps or compare
 
     if skill:
         system += (
-            "\n\nFinByz creative skill. Layout, colours, fonts and logo are already implemented by the "
+            "\n\nCreative skill. Layout, colours, fonts and logo are already implemented by the "
             "templates; apply its tone, messaging and writing rules to your text:\n" + skill.strip()
         )
     if brand_voice:
@@ -219,6 +221,7 @@ def run_creative_job(post_name, share_with_siblings=True):
             min_slides=min_slides,
             max_slides=max_slides,
             skill=settings.get("creative_skill"),
+            company=company_context(settings),
         )
         chat = frappe.get_doc("LLM", post.creative_llm).llm
         content, warnings = write_content(

@@ -13,12 +13,13 @@
 .slide{padding:calc(80px*var(--s)) calc(84px*var(--s)) calc(58px*var(--s));}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:calc(52px*var(--s));position:relative;z-index:1;}
 .top .logo{height:calc(60px*var(--s));width:auto;align-self:center;}
+.top .logo-text{font-size:calc(34px*var(--s));}
 .top .count{font-family:'Plex';font-weight:600;font-size:calc(24px*var(--s));letter-spacing:.14em;color:var(--amber);}
 .top .count b{font-weight:400;color:var(--ink-faint);}
-.dark .top .count b{color:#5a6a82;}
+.dark .top .count b{color:var(--on-dark-4);}
 .foot{display:flex;justify-content:space-between;align-items:center;margin-top:calc(34px*var(--s));padding-top:calc(24px*var(--s));
   border-top:2px solid var(--line);font-family:'Plex';font-size:calc(21px*var(--s));letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);position:relative;z-index:1;}
-.dark .foot{border-top-color:rgba(255,255,255,.1);color:#6f83a0;}
+.dark .foot{border-top-color:rgba(255,255,255,.1);color:var(--on-dark-3);}
 .foot .go{display:flex;align-items:center;gap:.6em;color:var(--amber);font-weight:600;}
 .foot .go .ic{font-size:1.3em;}
 .wm.big{right:-9%;bottom:-7%;width:64%;height:auto;aspect-ratio:1;stroke:var(--ink);opacity:.04;}
@@ -44,7 +45,7 @@
 .card.am .cwm{stroke:var(--amber);opacity:.12;}
 .ibox{width:10em;height:10em;border-radius:2.6em;display:flex;align-items:center;justify-content:center;flex:none;background:var(--azure-soft);color:var(--blue-deep);}
 .ibox .ic{font-size:5em;}
-.card.am .ibox{background:var(--amber-soft);color:#c8770a;}
+.card.am .ibox{background:var(--amber-soft);color:var(--amber-deep);}
 .card h4{font-size:4.2em;font-weight:700;line-height:1.2;color:var(--ink);margin:.2em 0 .3em;}
 .card p{font-size:3.2em;line-height:1.45;color:var(--ink-soft);}
 
@@ -56,7 +57,7 @@
 .numbox .v{font-family:'Fraunces';font-weight:500;font-size:14em;line-height:1;white-space:nowrap;letter-spacing:-.02em;}
 .numbox .v sup{font-size:.5em;color:var(--amber-2);vertical-align:top;position:relative;top:.08em;margin-left:.04em;}
 .numbox:nth-child(even) .v{color:var(--amber-2);}
-.numbox .l{font-family:'Plex';font-size:2.4em;letter-spacing:.16em;text-transform:uppercase;color:#9db2c9;margin-top:1.2em;line-height:1.4;}
+.numbox .l{font-family:'Plex';font-size:2.4em;letter-spacing:.16em;text-transform:uppercase;color:var(--on-dark-2);margin-top:1.2em;line-height:1.4;}
 .light .numbox .l{color:var(--blue-deep);}
 .caption{font-size:3.4em;line-height:1.45;margin-top:1.6em;}
 
@@ -99,24 +100,24 @@
 .btn{display:inline-flex;align-self:flex-start;align-items:center;gap:.7em;margin-top:2.2em;background:var(--amber);color:var(--navy);
   font-weight:700;font-size:3.6em;padding:.8em 1.4em;border-radius:99em;}
 .contact{display:flex;flex-wrap:wrap;gap:1.4em 3em;margin-top:5em;}
-.contact span{display:flex;align-items:center;gap:.8em;font-family:'Plex';font-size:2.5em;letter-spacing:.14em;text-transform:uppercase;color:#9db2c9;}
+.contact span{display:flex;align-items:center;gap:.8em;font-family:'Plex';font-size:2.5em;letter-spacing:.14em;text-transform:uppercase;color:var(--on-dark-2);}
 .contact .ic{font-size:1.3em;color:var(--amber-2);}
 
 /* navy versions of the layouts designed for white pages */
 .dark .card{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);}
 .dark .card h4{color:#fff;}
-.dark .card p{color:#b7c6da;}
+.dark .card p{color:var(--on-dark-1);}
 .dark .card .cwm{stroke:#fff;opacity:.06;}
 .dark .card.am .cwm{stroke:var(--amber-2);opacity:.1;}
 .dark .ibox{background:rgba(91,180,229,.16);color:var(--azure-2);}
 .dark .card.am .ibox{background:rgba(244,165,46,.16);color:var(--amber-2);}
 .dark .step h4{color:#fff;}
-.dark .step p{color:#b7c6da;}
+.dark .step p{color:var(--on-dark-1);}
 .dark .step:not(:last-child)::before{background:rgba(255,255,255,.14);}
 .dark .dot{background:var(--azure);}
-.dark .cell.L{background:rgba(255,255,255,.05);color:#b7c6da;}
-.dark .cell.L .ic,.dark .cell.L.hd b{color:#6f83a0;}
-.dark .cell.R{background:#16395c;}
+.dark .cell.L{background:rgba(255,255,255,.05);color:var(--on-dark-1);}
+.dark .cell.L .ic,.dark .cell.L.hd b{color:var(--on-dark-3);}
+.dark .cell.R{background:var(--navy-hi);}
 {% endblock %}
 
 {% block body %}
@@ -125,7 +126,8 @@
 {% set dark = s.tone == "dark" %}
 <section class="frame slide {{ s.tone }} l-{{ s.layout }}" style="--s:{{ scale }}">
   <header class="top">
-    <img class="logo" src="{{ asset }}/{{ 'logo_horizontal.png' if dark else 'logo_light.png' }}" alt="">
+    {% set logo = brand.logo_dark if dark else brand.logo_light %}
+    {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<span class="logo-text">{{ brand.short_name }}</span>{% endif %}
     {% if total > 1 %}<span class="count">{{ '%02d' % loop.index }} <b>/ {{ '%02d' % total }}</b></span>{% endif %}
   </header>
 
@@ -189,12 +191,12 @@
     {{ heading(s) }}
     {% if s.text %}<p class="text muted">{{ s.text }}</p>{% endif %}
     {% if s.button %}<span class="btn">{{ s.button }} {{ icon('arrow_right') }}</span>{% endif %}
-    <div class="contact"><span>{{ icon('globe') }}{{ brand.website }}</span><span>{{ icon('mail') }}{{ brand.email }}</span></div>
+    {% if brand.website or brand.email %}<div class="contact">{% if brand.website %}<span>{{ icon('globe') }}{{ brand.website }}</span>{% endif %}{% if brand.email %}<span>{{ icon('mail') }}{{ brand.email }}</span>{% endif %}</div>{% endif %}
   {% endif %}
   </div></div>
 
   <footer class="foot">
-    <span>{{ brand.short_name }} &middot; {{ brand.website }}</span>
+    <span>{{ [brand.short_name, brand.website]|select|join(' · ') }}</span>
     {% if not loop.last %}<span class="go">Swipe {{ icon('arrow_right') }}</span>{% else %}<span>{{ brand.tagline }}</span>{% endif %}
   </footer>
   {% if s.layout in ("cover", "quote", "stats", "cta") %}<svg class="wm big" viewBox="0 0 24 24">{{ icons[s.icon]|safe }}</svg>{% endif %}

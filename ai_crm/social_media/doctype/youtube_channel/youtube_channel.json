@@ -58,7 +58,7 @@
    "fieldname": "own_channel",
    "fieldtype": "Check",
    "label": "Our Own Channel",
-   "description": "Tick for Finbyz channels. Only their posts include the video link."
+   "description": "Tick for your own channels. Only their posts include the video link."
   },
   {
    "default": "1",

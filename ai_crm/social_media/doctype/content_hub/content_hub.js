@@ -198,7 +198,7 @@ async function build_web_page(frm, output_type) {
 				${steps.map((step, i) => render_step(step, states[i])).join("")}
 			</div>
 			${page ? `<p class="text-muted small mt-3">${__(
-				"Review the page; the website team then builds and publishes it on finbyz.tech."
+				"Review the page; the website team then builds and publishes it on your website."
 			)}</p>` : ""}`);
 	};
 

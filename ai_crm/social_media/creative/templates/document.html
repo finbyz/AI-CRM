@@ -5,6 +5,7 @@
 .page{--s:1;padding:56px 56px 38px;}
 .lh{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1.5px solid var(--line);margin-bottom:30px;}
 .lh img{height:38px;width:auto;align-self:center;}
+.lh .logo-text{font-size:22px;}
 .lh span{font-family:'Plex';font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint);}
 .page .fitbox>.inner{min-height:100%;justify-content:space-between;gap:2.2em;}
 .intro .eyebrow{font-size:.95em;margin-bottom:1.2em;}
@@ -23,7 +24,7 @@
 .card.am .cwm{stroke:var(--amber);opacity:.11;}
 .ibox{width:4.2em;height:4.2em;border-radius:1.1em;display:flex;align-items:center;justify-content:center;background:var(--azure-soft);color:var(--blue-deep);}
 .ibox .ic{font-size:2em;}
-.card.am .ibox{background:var(--amber-soft);color:#c8770a;}
+.card.am .ibox{background:var(--amber-soft);color:var(--amber-deep);}
 .card h4{font-size:1.4em;font-weight:700;margin:.85em 0 .35em;}
 .card p{font-size:1.08em;line-height:1.5;color:var(--ink-soft);}
 
@@ -44,15 +45,15 @@
 .step h4{font-size:1.3em;font-weight:700;margin:.8em 0 .3em;}
 .step p{font-size:1.05em;line-height:1.45;color:var(--ink-soft);}
 
-.band{background:linear-gradient(120deg,#0b1c30,#122b45);border-radius:14px;padding:1.9em 2.4em;}
+.band{background:linear-gradient(120deg,var(--navy),var(--navy-3));border-radius:14px;padding:1.9em 2.4em;}
 .band .be{font-family:'Plex';font-size:.85em;letter-spacing:.24em;text-transform:uppercase;color:var(--amber-2);margin-bottom:.8em;}
 .band h3{font-family:'Fraunces';font-size:2.1em;font-weight:500;color:#fff;line-height:1.15;}
 .band h3 i{font-style:italic;color:var(--azure-2);}
 
-.callout{display:flex;align-items:center;gap:1.4em;border:1px solid #f2d09a;background:linear-gradient(120deg,#fdf5e8,#fdf0dc);border-radius:12px;padding:1.5em 2em;}
+.callout{display:flex;align-items:center;gap:1.4em;border:1px solid color-mix(in srgb,var(--amber) 40%,#fff);background:linear-gradient(120deg,color-mix(in srgb,var(--amber) 8%,#fff),var(--amber-soft));border-radius:12px;padding:1.5em 2em;}
 .callout .ci{width:3.8em;height:3.8em;border-radius:1em;flex:none;background:var(--amber);color:#fff;display:flex;align-items:center;justify-content:center;}
 .callout .ci .ic{font-size:1.8em;}
-.callout p{font-size:1.15em;line-height:1.5;color:#6b4c17;}
+.callout p{font-size:1.15em;line-height:1.5;color:color-mix(in srgb,var(--amber) 40%,#000);}
 
 .pfoot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:11px;border-top:1px solid var(--line);
   font-family:'Plex';font-size:8.4px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint);position:relative;z-index:1;}
@@ -64,7 +65,7 @@
 {% block body %}
 <section class="frame page">
   <header class="lh">
-    <img src="{{ asset }}/logo_light.png" alt="">
+    {% if brand.logo_light %}<img src="{{ brand.logo_light }}" alt="">{% else %}<span class="logo-text">{{ brand.short_name }}</span>{% endif %}
     <span>{{ brand.website }}</span>
   </header>
 
@@ -113,8 +114,8 @@
   </div></div>
 
   <footer class="pfoot">
-    <span class="l"><img src="{{ asset }}/logo_mark.png" alt="">{{ brand.company }}</span>
-    <span>{{ brand.tagline }} &middot; {{ brand.website }}</span>
+    <span class="l">{% if brand.logo_mark %}<img src="{{ brand.logo_mark }}" alt="">{% endif %}{{ brand.company }}</span>
+    <span>{{ [brand.tagline, brand.website]|select|join(' · ') }}</span>
     <span class="pg">{{ brand.email }}</span>
   </footer>
 </section>
