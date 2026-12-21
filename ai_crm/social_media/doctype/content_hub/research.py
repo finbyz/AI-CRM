@@ -29,12 +29,19 @@ Transcript:
 {transcript}"""
 
 PAGE_TITLE_RESEARCH_LIMIT = 6000
-PAGE_TITLE_PROMPT = """You write headlines for Finbyz Tech, an ERP (ERPNext / Frappe) and AI company, whose readers are business owners, finance and operations leaders, and tech teams.
+PAGE_TITLE_PROMPT = """You write headlines for {company}.
 Write one original title for a {output_type} built from the research notes given.
 - It must read as our own piece: never reuse the source title's wording or structure, and never mention YouTube, a video or a channel.
 - Lead with the reader's benefit or the key fact, using the main keyword naturally. Aim for 50 to 65 characters.
 - No clickbait, no emojis, no ALL CAPS, no quotes, no trailing period.
 Reply with the title only."""
+
+
+def _company_line():
+    """The company the content is written for, from the Brand tab of Content Hub Setting."""
+    from ai_crm.social_media.creative.brand import company_context
+
+    return company_context() or "a company website and its readers"
 
 
 def start_research_for_video(row_name):
@@ -120,7 +127,7 @@ def generate_page_title(hub, source_title, output_type):
     """Write a fresh headline for a web page or blog post, so it never reuses the source's title."""
     agent = _get_research_agent()
     messages = [
-        {"role": "system", "content": PAGE_TITLE_PROMPT.format(output_type=output_type)},
+        {"role": "system", "content": PAGE_TITLE_PROMPT.format(output_type=output_type, company=_company_line())},
         {"role": "user", "content": f"Source title (do not reuse): {source_title}\n\nResearch notes:\n{(hub.research or '')[:PAGE_TITLE_RESEARCH_LIMIT]}"},
     ]
     # Reasoning models spend output tokens thinking first; a tight cap left them with no title at all.

@@ -1,4 +1,4 @@
-"""ai_crm tools for Flow agents (FinByzAI hub, TASK41809).
+"""ai_crm tools for Flow agents (FinByzAI hub).
 
 The image goes through the hub AI Function `email_image`, so each model call is logged
 as an AI Call and stays under the hub's budgets.

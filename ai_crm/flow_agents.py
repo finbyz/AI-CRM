@@ -1,4 +1,4 @@
-"""Flow agents declared by ai_crm (FinByzAI hub, TASK41809).
+"""Flow agents declared by ai_crm (FinByzAI hub).
 
 Chat Agent and Person Research moved here from the old LangChain AI Agents of the same
 names. Person Research only reads public pages, so it runs without a confirmation card.
@@ -13,10 +13,8 @@ from frappe.flow.tools import builtins
 
 from ai_crm.flow_tools import get_youtube_video_transcription
 
-WEBSITE_KB = "FinByz website"
-
 CHAT_AGENT_INSTRUCTIONS = """\
-You answer questions about Finbyz Tech for staff and visitors. Search the knowledge base before you answer, and answer only from what it returns. Share links only when they come from the knowledge base. If it has nothing on the question, say you do not know.
+You answer questions about {company} for staff and visitors. Search the knowledge base before you answer, and answer only from what it returns. Share links only when they come from the knowledge base. If it has nothing on the question, say you do not know.
 When someone gives a YouTube link and asks about the video, get its transcript with the transcript tool and answer from that.
 """
 
@@ -51,6 +49,17 @@ Reply with one JSON object and nothing else: {"linkedin_profile": "<url or empty
 """
 
 
+def _chat_settings():
+	"""(knowledge base name, company line) from Content Hub Setting; empty when not set up."""
+	try:
+		from ai_crm.social_media.creative.brand import company_context
+
+		settings = frappe.get_cached_doc("Content Hub Setting")
+		return (settings.get("chat_knowledge_base") or "").strip(), company_context(settings)
+	except Exception:
+		return "", ""
+
+
 def agents() -> list[Agent]:
 	declared = [
 		Agent(
@@ -63,10 +72,14 @@ def agents() -> list[Agent]:
 			auto_approve=True,
 		)
 	]
-	# Flow refuses to make a knowledge base until an embedding model is set; without it the
-	# chat agent would answer from memory, so it is not declared.
+	# The chat agent answers from the knowledge base named in Content Hub Setting (Brand tab).
+	# Without one, or before Flow has an embedding model, it would answer from memory, so it
+	# is not declared.
+	kb_name, company = _chat_settings()
+	if not kb_name:
+		return declared
 	try:
-		knowledge = Knowledge(WEBSITE_KB)
+		knowledge = Knowledge(kb_name)
 	except frappe.ValidationError:
 		frappe.log_error(title="ai_crm/chat_agent not declared", message=frappe.get_traceback())
 		return declared
@@ -74,8 +87,8 @@ def agents() -> list[Agent]:
 		Agent(
 			name="chat_agent",
 			model="anthropic/claude-sonnet-5-5",
-			description="Answers from the FinByz website knowledge base and reads YouTube transcripts.",
-			instructions=CHAT_AGENT_INSTRUCTIONS,
+			description=f"Answers from the {kb_name} knowledge base and reads YouTube transcripts.",
+			instructions=CHAT_AGENT_INSTRUCTIONS.replace("{company}", company or "the company"),
 			tools=[get_youtube_video_transcription],
 			knowledge=knowledge,
 			max_iterations=25,

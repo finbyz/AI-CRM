@@ -286,9 +286,15 @@ def create_nextjs_page(hub, output_type):
 
 
 RELATED_PAGES_MAX = 6
-RELATED_PAGES_PROMPT = """You pick internal links for a page on finbyz.tech, an ERP (ERPNext / Frappe) and AI company website.
+RELATED_PAGES_PROMPT = """You pick internal links for a page on the website of {company}.
 From the numbered list of existing pages, choose 3 to 6 that a reader of the current page would most likely want next: same topic first, then the natural next step (a related service, guide or comparison). Skip weak matches; fewer good links beat filler.
-Reply with JSON only, in this shape: {"pages": [4, 17, 52]}"""
+Reply with JSON only, in this shape: {{"pages": [4, 17, 52]}}"""
+
+
+def _company_line():
+    from ai_crm.social_media.creative.brand import company_context
+
+    return company_context() or "this company"
 
 
 def find_related_pages(page_name):
@@ -317,7 +323,7 @@ def find_related_pages(page_name):
         f"Content:\n{(page.content_md or frappe.utils.strip_html_tags(page.content or ''))[:3000]}\n\nExisting pages:\n{listing}"
     )
     content = _openrouter_chat(llm, {
-        "messages": [{"role": "system", "content": RELATED_PAGES_PROMPT}, {"role": "user", "content": brief}],
+        "messages": [{"role": "system", "content": RELATED_PAGES_PROMPT.format(company=_company_line())}, {"role": "user", "content": brief}],
         "temperature": 0.2,
         "response_format": {"type": "json_object"},
     }, timeout=120)

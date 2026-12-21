@@ -95,7 +95,7 @@
    "fieldname": "instructions",
    "fieldtype": "Long Text",
    "label": "Instructions",
-   "description": "The writing skill for this template: audience, tone, structure, dos and don'ts. The visual design is fixed by the FinByz brand templates and cannot be changed from here."
+   "description": "The writing skill for this template: audience, tone, structure, dos and don'ts. The visual design is fixed by the brand templates and the Brand tab of Content Hub Setting and cannot be changed from here."
   },
   {
    "fieldname": "example_json",

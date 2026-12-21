@@ -135,7 +135,7 @@ fixtures = [
     },
 ]
 
-# FinByzAI hub (TASK41809): tools for Flow agents, and the AI Function they use
+# FinByzAI hub: tools for Flow agents, and the AI Function they use
 flow_agents = ["ai_crm.flow_agents.agents"]
 flow_tools = [
 	"ai_crm.flow_tools.get_youtube_video_transcription",

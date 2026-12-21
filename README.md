@@ -77,7 +77,9 @@ install. The apt package names are for Ubuntu 24.04.
 
 ## Set-up
 1. In FinByzAI, set up a model and the agents you want to use.
-2. Open **Content Hub Setting** and choose the agent for each job (ideas, research, posts, revisions,
+2. Open **Content Hub Setting**. On the **Brand** tab, enter your company name, a line about what you do,
+   website, contact email, tagline, logos and three colours. Creatives, AI prompts and the chat agent use
+   these, so nothing about another company is built in. Then choose the agent for each job (ideas, research, posts, revisions,
    images, YouTube ideas, resume ranking and skill extraction). Add your brand voice and approver roles.
 3. Social posting: open **LinkedIn Integration** or **Twitter Integration**, enter your app's client ID and
    secret, and complete the OAuth sign-in.
@@ -86,11 +88,17 @@ install. The apt package names are for Ubuntu 24.04.
 5. Reddit: open **Reddit Integration**, enter your Reddit app credentials, then add **Subreddit** records with
    the comment agent. Auto-comment is off until you tick it on a subreddit.
 6. Resume ranking: fill the required skills on a Job Opening; new resumes on its applicants are scored.
+7. Chat agent (optional): on the Brand tab, name the Flow knowledge base it should answer from.
 
-## Known limits
-- The creative brand (company name, colours, fonts, logo) and some prompt text are FinByz's own today.
-- The Content Hub option that drafts website pages works with a `NextJS Page` doctype, which is part of
-  FinByz's own website app and not included here. Social posts work without it.
+## Security
+- Client secrets, access tokens and refresh tokens for LinkedIn, X, Reddit and YouTube are Password fields,
+  stored encrypted by Frappe and never shown in the form. An upgrade patch moves values saved by older
+  versions into the encrypted store.
+- Each site connects its own developer apps and accounts; no keys ship with the app.
+
+## Optional integration
+- The Content Hub option that drafts website pages appears only when the `finbyzweb` app (FinByz's website
+  app, with its `NextJS Page` doctype) is installed. Social posts and everything else work without it.
 
 ## Development
 

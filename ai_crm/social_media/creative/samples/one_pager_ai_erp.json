@@ -2,7 +2,7 @@
  "eyebrow": "ERPNext + Applied AI",
  "title": "An ERP that works",
  "title_emphasis": "while you sleep.",
- "lede": "FinByz builds AI agents directly into ERPNext, so routine finance, sales and HR work happens automatically, with a person approving only what matters.",
+ "lede": "AI agents inside ERPNext take on routine finance, sales and HR work, with a person approving only what matters.",
  "blocks": [
   {"type": "cards", "label": "What the agents do", "items": [
    {"icon": "invoice", "title": "Read purchase invoices", "text": "PDF and email invoices become draft entries, matched to POs."},
@@ -19,6 +19,6 @@
    {"title": "Pilot", "text": "An agent runs it in ERPNext with approvals on."},
    {"title": "Scale", "text": "Roll out to more teams once the numbers hold."}
   ]},
-  {"type": "band", "eyebrow": "Why FinByz", "text": "Accountants and engineers in one team,", "emphasis": "not two vendors."}
+  {"type": "band", "eyebrow": "Why us", "text": "Process know-how and engineering in one team,", "emphasis": "not two vendors."}
  ]
 }

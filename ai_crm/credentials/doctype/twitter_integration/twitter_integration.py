@@ -24,6 +24,13 @@ class TwitterIntegration(Document):
     and OAuth 1.0a for media uploads.
     """
 
+    def _secret(self, fieldname):
+        """Plain value of a Password field: the unsaved value if set in this request, else the stored one."""
+        value = self.get(fieldname)
+        if value and not self.is_dummy_password(value):
+            return value
+        return self.get_password(fieldname, raise_exception=False) if value else None
+
     def before_save(self):
         """Generate state and code verifier for OAuth 2.0 PKCE flow on first save."""
         if not self.state:
@@ -44,7 +51,7 @@ class TwitterIntegration(Document):
 
     def _generate_code_challenge(self):
         """Generates a code challenge from the code verifier for the PKCE flow."""
-        code_sha = hashlib.sha256(self.code_verifier.encode("utf-8")).digest()
+        code_sha = hashlib.sha256(self._secret("code_verifier").encode("utf-8")).digest()
         code_challenge = base64.urlsafe_b64encode(code_sha).decode("utf-8").rstrip("=")
         return code_challenge
 
@@ -112,7 +119,7 @@ class TwitterIntegration(Document):
                 "grant_type": "authorization_code",
                 "code": authorization_code,
                 "redirect_uri": self.redirect_uri,
-                "code_verifier": self.code_verifier,
+                "code_verifier": self._secret("code_verifier"),
             }
 
             auth_string = f"{self.client_id}:{client_secret}"
@@ -158,14 +165,14 @@ class TwitterIntegration(Document):
         """Refresh access token with better error handling"""
         self.check_permission("write")
         try:
-            if not self.refresh_token:
+            if not self._secret("refresh_token"):
                 raise Exception("No refresh token available")
 
             url = "https://api.twitter.com/2/oauth2/token"
 
             token_data = {
                 "grant_type": "refresh_token",
-                "refresh_token": self.refresh_token,
+                "refresh_token": self._secret("refresh_token"),
             }
 
             client_secret = self.get_password("client_secret")
@@ -182,10 +189,6 @@ class TwitterIntegration(Document):
 
             response = requests.post(url, headers=headers, data=token_data, timeout=30)
 
-            frappe.log_error(
-                message=f"Token refresh response: {response.status_code} - {response.text}",
-                title="Twitter Token Refresh",
-            )
 
             if response.status_code == 200:
                 token_response = response.json()
@@ -218,7 +221,7 @@ class TwitterIntegration(Document):
     def _get_bearer_headers(self):
 
         # Always check token validity before any API call
-        if not self.access_token:
+        if not self._secret("access_token"):
             raise Exception("No access token available. Please re-authorize.")
 
         if self.token_expires_at:
@@ -254,7 +257,7 @@ class TwitterIntegration(Document):
                         "Failed to refresh access token. Please re-authorize."
                     )
 
-        return {"Authorization": f"Bearer {self.access_token}"}
+        return {"Authorization": f"Bearer {self._secret('access_token')}"}
     
     @frappe.whitelist()
     def test_connection(self):
@@ -308,14 +311,14 @@ class TwitterIntegration(Document):
         """Refresh access token with better error handling"""
         self.check_permission("write")
         try:
-            if not self.refresh_token:
+            if not self._secret("refresh_token"):
                 frappe.log_error("No refresh token available", "Twitter Token Refresh")
                 return False
 
             url = "https://api.twitter.com/2/oauth2/token"
             token_data = {
                 "grant_type": "refresh_token",
-                "refresh_token": self.refresh_token,
+                "refresh_token": self._secret("refresh_token"),
             }
 
             client_secret = self.get_password("client_secret")
@@ -334,7 +337,7 @@ class TwitterIntegration(Document):
             response = requests.post(url, headers=headers, data=token_data, timeout=30)
 
             frappe.log_error(
-                message=f"Refresh attempt - Status: {response.status_code}, Response: {response.text}",
+                message=f"Refresh attempt - Status: {response.status_code}",
                 title="Twitter Token Refresh",
             )
 
@@ -342,7 +345,7 @@ class TwitterIntegration(Document):
                 token_response = response.json()
 
                 # Update tokens
-                old_access_token = self.access_token
+                old_access_token = self._secret("access_token")
                 self.access_token = token_response.get("access_token")
 
                 # Twitter may or may not provide a new refresh token
@@ -385,7 +388,7 @@ class TwitterIntegration(Document):
             [
                 self.consumer_key,
                 consumer_secret,
-                self.access_token_key,
+                self._secret("access_token_key"),
                 access_token_secret,
             ]
         ):
@@ -396,7 +399,7 @@ class TwitterIntegration(Document):
         return OAuth1Session(
             self.consumer_key,
             client_secret=consumer_secret,
-            resource_owner_key=self.access_token_key,
+            resource_owner_key=self._secret("access_token_key"),
             resource_owner_secret=access_token_secret,
         )
 
