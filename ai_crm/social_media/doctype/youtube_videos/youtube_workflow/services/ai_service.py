@@ -3,27 +3,30 @@
 
 """
 AI Service
-Handles AI agent interactions for video analysis and post generation
+Video relevance analysis through the Flow Agent ai_crm/youtube_analysis
 """
 
 import frappe
-import json
+
+from ai_crm.flow_jobs.youtube_analysis import TASK
 
 
 def analyze_video(
-    agent_service,
     video_title,
     video_description,
     relevance_prompt="",
+    tracker_name=None,
 ):
     """
-    Analyze a video using the AI agent to determine if it's related.
-    
+    Analyze a video to determine if it's related. Waits for a Flow run, so it must be
+    called from a background job.
+
     Args:
-        agent_service: AI Agent Service instance
         video_title: Video title
         video_description: Video description from YouTube (transcripts are not fetched here)
-        
+        relevance_prompt: Relevance criteria from YouTube Settings
+        tracker_name: YouTube Videos document the cost row points at
+
     Returns:
         dict: {
             'success': bool,
@@ -37,35 +40,19 @@ def analyze_video(
             "description": video_description or "None",
             "relevance_prompt": relevance_prompt or "",
         }
-        
-        result = agent_service.invoke(**input_data)
-        
-        # Handle different result formats
-        if hasattr(result, 'is_related') and hasattr(result, 'reasoning'):
-            # Object with attributes
-            return {
-                'success': True,
-                'is_related': int(result.is_related),
-                'reasoning': str(result.reasoning)
-            }
-        
-        elif isinstance(result, dict):
-            # Dictionary result
-            return {
-                'success': True,
-                'is_related': int(result.get('is_related', 0)),
-                'reasoning': str(result.get('reasoning', ''))
-            }
-        
-        else:
-            # Try to parse as JSON string
-            parsed = json.loads(str(result))
-            return {
-                'success': True,
-                'is_related': int(parsed.get('is_related', 0)),
-                'reasoning': str(parsed.get('reasoning', ''))
-            }
-            
+
+        result = TASK.run(
+            input_data,
+            reference_doctype="YouTube Videos" if tracker_name else None,
+            reference_name=tracker_name,
+        )
+
+        return {
+            'success': True,
+            'is_related': int(result.is_related),
+            'reasoning': str(result.reasoning)
+        }
+
     except Exception as e:
         frappe.log_error("YouTube AI Analysis", f"Video analysis error: {str(e)}")
         return {
@@ -73,20 +60,3 @@ def analyze_video(
             'is_related': 0,
             'reasoning': f"Analysis failed: {str(e)}"
         }
-
-
-def get_analysis_agent():
-    """
-    Get the analysis AI agent from settings.
-    
-    Returns:
-        AI Agent Service instance
-    """
-    settings = frappe.get_single("YouTube Settings")
-    agent_name = settings.analysis_ai_agent
-    
-    if not agent_name:
-        frappe.throw("Analysis AI Agent not configured in YouTube Settings")
-    
-    agent_doc = frappe.get_doc("AI Agent", agent_name)
-    return agent_doc.agent_service

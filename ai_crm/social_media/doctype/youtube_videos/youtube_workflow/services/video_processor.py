@@ -8,7 +8,7 @@ Main workflow orchestration for processing individual videos
 
 import frappe
 from frappe.utils import now_datetime
-from .ai_service import get_analysis_agent, analyze_video
+from .ai_service import analyze_video
 
 
 def process_video_workflow(tracker_name, video_id):
@@ -191,12 +191,11 @@ def _save_video_result(video):
 def _analyze_video_step(video, settings):
     """Analyze video for relevance from its title and description."""
     try:
-        analysis_agent = get_analysis_agent()
         return analyze_video(
-            agent_service=analysis_agent,
             video_title=video.title,
             video_description=video.description,
             relevance_prompt=settings.relevance_prompt,
+            tracker_name=video.parent,
         )
     except Exception as e:
         frappe.log_error("YouTube Analysis Step", f"Analysis step error for {video.video_id}: {str(e)}")

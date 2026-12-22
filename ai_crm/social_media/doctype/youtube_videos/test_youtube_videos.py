@@ -21,15 +21,6 @@ from ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services.video_
 FETCHER = "ai_crm.social_media.doctype.youtube_videos.youtube_workflow.services.video_fetcher"
 
 
-class AnalysisAgent:
-    def __init__(self):
-        self.input_data = None
-
-    def invoke(self, **input_data):
-        self.input_data = input_data
-        return {"is_related": 1, "reasoning": "Matches a configured topic"}
-
-
 class TestYouTubeVideos(FrappeTestCase):
     def test_tracker_schema_owns_video_rows(self):
         """Verify that the tracker owns imported rows and exposes workflow progress."""
@@ -57,18 +48,20 @@ class TestYouTubeVideos(FrappeTestCase):
 
     def test_analysis_receives_user_relevance_settings(self):
         """Verify that video analysis receives the configured relevance instructions."""
-        agent = AnalysisAgent()
+        answer = frappe._dict(is_related=True, reasoning="Matches a configured topic")
 
-        result = analyze_video(
-            agent,
-            "Frappe tutorial",
-            "Video description",
-            relevance_prompt="Only include implementation tutorials",
-        )
+        with patch(
+            "ai_crm.flow_jobs.youtube_analysis.FlowTask.run", return_value=answer
+        ) as run:
+            result = analyze_video(
+                "Frappe tutorial",
+                "Video description",
+                relevance_prompt="Only include implementation tutorials",
+            )
 
         self.assertEqual(result["is_related"], 1)
         self.assertEqual(
-            agent.input_data["relevance_prompt"],
+            run.call_args.args[0]["relevance_prompt"],
             "Only include implementation tutorials",
         )
 
