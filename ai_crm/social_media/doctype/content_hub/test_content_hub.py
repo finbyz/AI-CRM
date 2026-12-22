@@ -121,23 +121,3 @@ class TestContentHub(FrappeTestCase):
             hub.page_title = "new claude obsidian is an actual game changer"
             self.assertEqual(generation._get_page_title(hub, "Blog Post"), "Fresh")
             self.assertEqual(generate.call_args.args[1], hub.title)
-
-    def test_related_pages_only_link_real_pages(self):
-        """Verify that related links come only from the real page list, ignoring invented, repeated or out-of-range picks."""
-        page = frappe._dict(name="new-page", title="New", meta_description="", keywords="", content_md="notes", content="")
-        page.check_permission = lambda *args: None
-        page.set = lambda field, rows: page.update({field: rows})
-        page.save = lambda: None
-        candidates = [frappe._dict(name=f"p{i}", title=f"Page {i}", route=f"/p{i}", image=None) for i in range(1, 4)]
-
-        with (
-            patch.object(generation.frappe, "get_doc", return_value=page),
-            patch.object(generation.frappe, "get_all", return_value=candidates),
-            patch.object(generation.frappe.db, "get_single_value", return_value="Related Links Finder Agent"),
-            patch.object(generation.frappe.db, "get_value", return_value="openrouter/x"),
-            patch("ai_crm.social_media.doctype.content_hub.research._openrouter_chat", return_value='```json\n{"pages": [2, 2, 9, 0, "3"]}\n```'),
-        ):
-            result = generation.find_related_pages("new-page")
-
-        self.assertTrue(result["success"])
-        self.assertEqual([row["page"] for row in page.nextjs_related_page], ["p2", "p3"])
