@@ -3,6 +3,16 @@ from frappe.utils import now_datetime, add_days
 import json
 import re
 
+
+def _visible_mails(rows):
+    """Drop mail from personal inboxes the current user may not see (finbyz.mail_privacy)."""
+    try:
+        from finbyz.mail_privacy import visible_only
+    except ImportError:
+        return rows
+    return visible_only(rows)
+
+
 class AIFollowupGenerator:
     """AI-powered follow-up email generator"""
     
@@ -67,10 +77,11 @@ class AIFollowupGenerator:
                     "reference_doctype": self.party_type,
                     "reference_name": self.party_name
                 },
-                fields=["subject", "content", "creation"],
+                fields=["name", "subject", "content", "creation"],
                 order_by="creation desc",
-                limit=5
+                limit=25
             )
+            activities = _visible_mails(activities)[:5]
             
             if not activities:
                 return "No recent activities"

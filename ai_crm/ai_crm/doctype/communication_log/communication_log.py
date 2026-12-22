@@ -10,6 +10,16 @@ from ai_crm.utils.permissions import require_permission
 def get_followup_settings():
     return frappe.get_single("Followup Settings")
 
+
+def _visible_mails(rows):
+    """Drop mail from personal inboxes the current user may not see (finbyz.mail_privacy)."""
+    try:
+        from finbyz.mail_privacy import visible_only
+    except ImportError:
+        return rows
+    return visible_only(rows)
+
+
 class CommunicationLog(Document):
     
     def validate(self):
@@ -161,10 +171,11 @@ class AIFollowupGenerator:
                     "reference_doctype": self.party_type,
                     "reference_name": self.party_name
                 },
-                fields=["subject", "content", "creation"],
+                fields=["name", "subject", "content", "creation"],
                 order_by="creation desc",
-                limit=5
+                limit=25
             )
+            activities = _visible_mails(activities)[:5]
             
             if not activities:
                 return "No recent activities"
