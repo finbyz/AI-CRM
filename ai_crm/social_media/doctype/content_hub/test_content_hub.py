@@ -74,11 +74,11 @@ class TestContentHub(FrappeTestCase):
         """Verify that a SKIP reply never becomes post content."""
         post = frappe._dict(name="SMP-NEW", credential_type="LinkedIn Integration", db_set=lambda *a, **k: None)
         hub = frappe._dict(name="CONT-HUB-T", ideas_child_table=[], research="")
-        agent = frappe._dict(invoke=lambda **kwargs: {"content": "SKIP: post [1] already made this point"})
+        reply = frappe._dict(content="SKIP: post [1] already made this point")
 
         with (
             patch.object(generation.frappe, "get_doc", side_effect=[post, hub]),
-            patch.object(generation, "_get_post_agent", return_value=agent),
+            patch("finbyzai.hub.flow_tasks.FlowTask.run", return_value=reply),
             patch.object(generation, "_build_agent_input", return_value={}),
             patch.object(generation, "_build_history_message", return_value=""),
             patch.object(generation, "_mark_generation_failed") as mark_failed,
