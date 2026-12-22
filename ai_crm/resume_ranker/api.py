@@ -14,25 +14,16 @@ from finbyzai.ai.utils.knowledge_base_utils import (
     extract_text_from_file,
 )
 
+from ai_crm.flow_jobs.resume_ranker import SKILLS_TASK, TASK
+
+# realtime events the two form buttons wait for
+ANALYZE_EVENT = "resume_ranker_done"
+SKILLS_EVENT = "job_skills_extracted"
+
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def get_agent(fieldname, label):
-    """Return the AI Agent configured in Content Hub Setting for *fieldname*."""
-    agent_name = frappe.db.get_single_value("Content Hub Setting", fieldname)
-    if not agent_name:
-        frappe.throw(_("Please set {0} in Content Hub Setting.").format(_(label)))
-    try:
-        return frappe.get_doc("AI Agent", agent_name)
-    except frappe.DoesNotExistError:
-        frappe.throw(
-            _("AI Agent {0} (set as {1} in Content Hub Setting) does not exist.").format(
-                agent_name, _(label)
-            )
-        )
-
 
 def get_verified_resume_file(applicant):
     if not applicant.resume_attachment:
@@ -280,10 +271,11 @@ def _rank_applicant(applicant_name):
     if not resume_text:
         return
 
-    agent = get_agent("resume_ranker_agent", "Resume Ranker Agent")
-    result = agent.agent_service.invoke(
-        resume_text=resume_text,
-        skills=",".join(skills),
+    # a Flow run that waits: this function runs in a background job only
+    result = TASK.run(
+        {"resume_text": resume_text, "skills": ",".join(skills)},
+        reference_doctype="Job Applicant",
+        reference_name=applicant.name,
     )
 
     if not result:
@@ -295,6 +287,7 @@ def _rank_applicant(applicant_name):
 
     score = exponential_weighted_score(result.skill_scores, skills)
     _save_ranking(applicant, result, score)
+    return True
 
 
 def _fit_data(value, limit=140):
@@ -338,13 +331,42 @@ def _save_ranking(applicant, result, score, attempts=3):
 
 
 def process_applicant_background(applicant_name):
-    """Background-worker entry point. Elevates to Administrator for the run."""
+    """Background-worker entry point. Elevates to Administrator for the run.
+    Returns True when a ranking was saved."""
     original_user = frappe.session.user
     frappe.set_user("Administrator")
     try:
-        _rank_applicant(applicant_name)
+        return _rank_applicant(applicant_name)
     finally:
         frappe.set_user(original_user)
+
+
+def analyze_candidate_job(applicant_name, notify_user):
+    """Job behind the Analyze button: rank, then tell the user who asked."""
+    ranked = False
+    try:
+        ranked = bool(process_applicant_background(applicant_name))
+        frappe.db.commit()  # the form reloads on the event, so the ranking must be saved first
+    except Exception:
+        frappe.db.rollback()
+        frappe.log_error(f"Resume Ranker: analysis failed for {applicant_name}")
+    frappe.publish_realtime(
+        ANALYZE_EVENT, {"applicant": applicant_name, "success": ranked}, user=notify_user
+    )
+
+
+def extract_skills_job(job_opening_name, notify_user):
+    """Job behind the Extract Skills button. Runs as the user who asked, as the save did before."""
+    try:
+        skills = _extract_and_save_skills(frappe.get_doc("Job Opening", job_opening_name))
+        frappe.db.commit()
+        result = {"success": True, "message": f"Successfully extracted {len(skills)} skills", "skills": skills}
+    except Exception:
+        frappe.db.rollback()
+        frappe.log_error(f"Resume Ranker: skill extraction failed for {job_opening_name}")
+        result = {"success": False, "message": _("Skill extraction failed. Check Error Log.")}
+    result["job_opening"] = job_opening_name
+    frappe.publish_realtime(SKILLS_EVENT, result, user=notify_user)
 
 
 def _enqueue_ranking(applicant_name):
@@ -379,27 +401,32 @@ def on_update_enqueue_if_resume_added(doc, method=None):
 
 @frappe.whitelist(methods=["POST"])
 def extract_skills_from_job_opening(job_opening_name: str):
-    """Extract required skills from a Job Opening using the configured AI agent."""
+    """Queue skill extraction for a Job Opening. The result comes as realtime event SKILLS_EVENT."""
     frappe.has_permission("Job Opening", "write", doc=job_opening_name, throw=True)
 
-    required_skills = _extract_and_save_skills(frappe.get_doc("Job Opening", job_opening_name))
-
-    return {
-        "success": True,
-        "message": f"Successfully extracted {len(required_skills)} skills",
-        "skills": required_skills,
-    }
+    frappe.enqueue(
+        "ai_crm.resume_ranker.api.extract_skills_job",
+        queue="long",
+        timeout=1200,
+        job_id=f"job_skills_extractor::{job_opening_name}",
+        deduplicate=True,
+        job_opening_name=job_opening_name,
+        notify_user=frappe.session.user,
+    )
+    return {"success": True, "queued": True}
 
 
 def _extract_and_save_skills(job_opening):
-    """Fill the opening's required_skills from its description with the configured agent."""
-    agent = get_agent("job_skills_extractor_agent", "Job Skills Extractor Agent")
-
-    result = agent.agent_service.invoke(
-        designation=job_opening.designation or "",
-        small_description=job_opening.small_description or "",
-        description=job_opening.description or "",
-        skills=job_opening.skills or "",
+    """Fill the opening's required_skills from its description. Background jobs only (a Flow run that waits)."""
+    result = SKILLS_TASK.run(
+        {
+            "designation": job_opening.designation or "",
+            "small_description": job_opening.small_description or "",
+            "description": job_opening.description or "",
+            "skills": job_opening.skills or "",
+        },
+        reference_doctype="Job Opening",
+        reference_name=job_opening.name,
     )
 
     required_skills = result.skills
@@ -412,12 +439,20 @@ def _extract_and_save_skills(job_opening):
 
 @frappe.whitelist(methods=["POST"])
 def analyze_candidate(applicant_name: str, job_title: str = None):
-    """Manually trigger resume ranking for a Job Applicant.
+    """Queue resume ranking for a Job Applicant. The result comes as realtime event ANALYZE_EVENT.
 
     job_title is accepted but intentionally ignored — the opening is always
     derived from the applicant to prevent scoring against a different (easier)
     set of requirements.
     """
     frappe.has_permission("Job Applicant", "write", doc=applicant_name, throw=True)
-    process_applicant_background(applicant_name)
-    return {"success": True}
+    frappe.enqueue(
+        "ai_crm.resume_ranker.api.analyze_candidate_job",
+        queue="long",
+        timeout=1200,
+        job_id=f"resume_ranker::{applicant_name}",
+        deduplicate=True,
+        applicant_name=applicant_name,
+        notify_user=frappe.session.user,
+    )
+    return {"success": True, "queued": True}
