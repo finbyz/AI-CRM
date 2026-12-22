@@ -3,6 +3,7 @@ from frappe import _
 from frappe.query_builder.functions import Coalesce
 from pypika import Order
 
+from ai_crm.flow_jobs.social_post import TASK as SOCIAL_POST
 from ai_crm.social_media.platforms import PLATFORM_BY_CREDENTIAL, get_platform, to_platform_text
 from ai_crm.social_media.doctype.youtube_settings.youtube_settings import is_own_channel
 
@@ -82,9 +83,13 @@ def generate_post_content(post_name, content_hub_name, idea_name, instruction=No
 
     try:
         post.db_set("generation_status", "Generating", update_modified=False)
-        agent = _get_post_agent(hub, post)
         query = _build_research_message(hub, instruction) + _build_history_message(post)
-        result = agent.invoke(query=query, **_build_agent_input(hub, post, idea))
+        # Flow Agent ai_crm/social_post; the cost row points at this post
+        result = SOCIAL_POST.run(
+            {**_build_agent_input(hub, post, idea), "query": query},
+            reference_doctype="Social Media Post",
+            reference_name=post.name,
+        )
         content = getattr(result, "content", None)
         if content is None and isinstance(result, dict):
             content = result.get("content")
@@ -107,7 +112,7 @@ def generate_post_content(post_name, content_hub_name, idea_name, instruction=No
 
 
 def _build_research_message(hub, instruction=None):
-    """Sent as the final message, so the research reaches any post agent prompt."""
+    """The last part of the message to the post agent: research notes and the extra instruction."""
     parts = []
     if (hub.research or "").strip():
         parts.append(
@@ -139,20 +144,6 @@ def _validate_target(target):
     if credential_type == "Reddit Integration" and not subreddit:
         frappe.throw(_("Select a subreddit for Reddit posts"))
     return credential_type, credential, subreddit
-
-
-def _get_post_agent(hub, post):
-    settings = frappe.get_single("Content Hub Setting")
-    credential = frappe.get_doc(post.credential_type, post.credential)
-    agent_name = None
-    if not getattr(credential, "use_default_ai_agents", False):
-        agent_name = getattr(credential, "post_generator_agent", None)
-    if not agent_name and hub.source_type == "YouTube Video":
-        agent_name = settings.youtube_post_generator_agent
-    agent_name = agent_name or settings.post_generator_agent
-    if not agent_name:
-        frappe.throw(_("No Post Generator Agent is configured"))
-    return frappe.get_doc("AI Agent", agent_name).agent_service
 
 
 def _build_history_message(post):
